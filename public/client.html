@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>לקוח - הזמנה דמו</title>
+  <style>
+    body{font-family:system-ui,Arial; margin:0; background:#0b0b0b; color:#fff;}
+    .wrap{max-width:520px; margin:0 auto; padding:18px;}
+    .card{background:#141414; border:1px solid #2a2a2a; border-radius:14px; padding:14px;}
+    label{display:block; margin:10px 0 6px; opacity:.9;}
+    input,select,button{width:100%; padding:12px; border-radius:12px; border:1px solid #333; background:#0f0f0f; color:#fff; box-sizing:border-box;}
+    button{cursor:pointer; border:0; background:#00e7ff; color:#001014; font-weight:700; margin-top:12px;}
+    button:disabled{opacity:.5; cursor:not-allowed;}
+    .row{display:flex; gap:10px;}
+    .row > *{flex:1;}
+    .msg{margin-top:12px; padding:10px; border-radius:12px; background:#0f1b1d; border:1px solid #1c3b40; display:none;}
+    .err{background:#1b0f0f; border-color:#4a1c1c;}
+    .top{display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;}
+    a{color:#00e7ff; text-decoration:none;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>🛒 <b>דמו הזמנה (לקוח)</b></div>
+      <a href="/admin.html">מעבר לאדמין</a>
+    </div>
+
+    <div class="card">
+      <label>שם</label>
+      <input id="name" placeholder="נתן כהן" autocomplete="name" />
+
+      <div class="row">
+        <div>
+          <label>טלפון</label>
+          <input id="phone" placeholder="050-0000000" inputmode="tel" />
+        </div>
+        <div>
+          <label>כמות</label>
+          <input id="qty" type="number" min="1" value="1" inputmode="numeric" />
+        </div>
+      </div>
+
+      <label>כתובת (פייק)</label>
+      <input id="address" placeholder="רחוב הדוגמה 12, צפת" autocomplete="street-address" />
+
+      <label>מוצר</label>
+      <select id="product">
+        <option value="פיצה משפחתית">פיצה משפחתית</option>
+        <option value="המבורגר כפול">המבורגר כפול</option>
+      </select>
+
+      <button id="sendBtn">שלח הזמנה</button>
+
+      <div id="msg" class="msg"></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const msg = $("msg");
+    const btn = $("sendBtn");
+
+    function showMessage(text, isError=false){
+      msg.textContent = text;
+      msg.classList.toggle("err", isError);
+      msg.style.display = "block";
+    }
+
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      msg.style.display = "none";
+
+      const payload = {
+        name: $("name").value.trim(),
+        phone: $("phone").value.trim(),
+        address: $("address").value.trim(),
+        product: $("product").value,
+        qty: $("qty").value
+      };
+
+      try {
+        const res = await fetch("/api/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "שגיאה");
+
+        showMessage("✅ נשלח! מספר הזמנה: " + data.order.id);
+      } catch (e) {
+        showMessage("❌ לא נשלח: " + (e.message || "שגיאה"), true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

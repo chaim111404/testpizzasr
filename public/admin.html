@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>אדמין - הזמנות בלייב (SSE)</title>
+  <style>
+    body{font-family:system-ui,Arial; margin:0; background:#070b10; color:#fff;}
+    .wrap{max-width:780px; margin:0 auto; padding:18px;}
+    .top{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;}
+    a{color:#00e7ff; text-decoration:none;}
+    .pill{padding:8px 12px; border-radius:999px; border:1px solid #234; background:#0c1520; font-size:14px;}
+    .ok{border-color:#1c3b40; background:#0f1b1d;}
+    .bad{border-color:#4a1c1c; background:#1b0f0f;}
+    .list{display:grid; gap:10px;}
+    .order{background:#0c1520; border:1px solid #223246; border-radius:14px; padding:12px;}
+    .order b{color:#00e7ff;}
+    .meta{opacity:.8; font-size:13px; margin-top:6px; line-height:1.35;}
+    .hint{opacity:.75; font-size:13px; margin-top:10px;}
+    button{padding:10px 12px; border-radius:12px; border:1px solid #223246; background:#0c1520; color:#fff; cursor:pointer;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>📦 <b>אדמין הזמנות</b> (בלי ריענון – SSE)</div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="status" class="pill bad">מנותק</span>
+        <a href="/client.html">מעבר ללקוח</a>
+      </div>
+    </div>
+
+    <div class="hint">תפתח שני טאבים: אחד על הלקוח ואחד על האדמין. תשלח הזמנה — ותראה אותה מופיעה כאן ישר.</div>
+
+    <div style="margin:12px 0; display:flex; gap:10px; align-items:center;">
+      <button id="loadBtn">טען הזמנות קיימות</button>
+      <span style="opacity:.8; font-size:13px;">(רק פעם אחת, לא חובה)</span>
+    </div>
+
+    <div id="list" class="list"></div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const listEl = document.getElementById("list");
+    const loadBtn = document.getElementById("loadBtn");
+
+    function setStatus(ok, text){
+      statusEl.textContent = text;
+      statusEl.classList.toggle("ok", ok);
+      statusEl.classList.toggle("bad", !ok);
+    }
+
+    function addOrder(o){
+      const div = document.createElement("div");
+      div.className = "order";
+      div.innerHTML = `
+        <div>הזמנה <b>#${o.id}</b> • ${new Date(o.createdAt).toLocaleString("he-IL")}</div>
+        <div class="meta">
+          שם: ${escapeHtml(o.name)}<br/>
+          טלפון: ${escapeHtml(o.phone)}<br/>
+          כתובת: ${escapeHtml(o.address)}<br/>
+          מוצר: ${escapeHtml(o.product)} • כמות: ${Number(o.qty)}
+        </div>
+      `;
+      listEl.prepend(div);
+    }
+
+    function escapeHtml(str){
+      return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    async function loadExisting(){
+      const res = await fetch("/api/orders");
+      const data = await res.json();
+      if (!data.ok) return;
+      listEl.innerHTML = "";
+      data.orders.slice().reverse().forEach(addOrder);
+    }
+
+    loadBtn.addEventListener("click", () => loadExisting());
+
+    // SSE connection
+    const es = new EventSource("/api/events");
+
+    es.addEventListener("open", () => {
+      setStatus(true, "מחובר (SSE)");
+    });
+
+    es.addEventListener("error", () => {
+      setStatus(false, "בעיה בחיבור…");
+    });
+
+    es.addEventListener("hello", () => {
+      setStatus(true, "מחובר (SSE)");
+    });
+
+    es.addEventListener("new_order", (ev) => {
+      try {
+        const order = JSON.parse(ev.data);
+        addOrder(order);
+      } catch (e) {}
+    });
+
+    // Optional: preload once
+    loadExisting();
+  </script>
+</body>
+</html>
